@@ -36,7 +36,10 @@ export class SheetMapping {
     this.transitionEvaluationCanonicalNames = new Set(transitionEvaluationSheets.map(canonicalize))
   }
 
-  public addSheet(newSheetDisplayName: string = `${this.sheetNamePrefix}${this.lastSheetId + 2}`): number {
+  /**
+   * `transitionEvaluation` overrides the name-based flag; used when restoring a sheet whose flag must not depend on its current name.
+   */
+  public addSheet(newSheetDisplayName: string = `${this.sheetNamePrefix}${this.lastSheetId + 2}`, transitionEvaluation?: boolean): number {
     const newSheetCanonicalName = canonicalize(newSheetDisplayName)
     if (this.mappingFromCanonicalName.has(newSheetCanonicalName)) {
       throw new SheetNameAlreadyTakenError(newSheetDisplayName)
@@ -45,7 +48,7 @@ export class SheetMapping {
     this.lastSheetId++
     const sheet = new Sheet(this.lastSheetId, newSheetDisplayName)
     this.store(sheet)
-    if (this.transitionEvaluationCanonicalNames.has(newSheetCanonicalName)) {
+    if (transitionEvaluation ?? this.transitionEvaluationCanonicalNames.has(newSheetCanonicalName)) {
       this.transitionEvaluationSheetIds.add(sheet.id)
     }
     return sheet.id
@@ -65,6 +68,10 @@ export class SheetMapping {
   /**
    * Membership is fixed when a sheet is added, so renaming a sheet never changes it.
    */
+  public transitionEvaluationSheetNames(): string[] {
+    return Array.from(this.transitionEvaluationSheetIds, (id) => this.fetchDisplayName(id))
+  }
+
   public isTransitionEvaluationSheet(sheetId: number): boolean {
     return this.transitionEvaluationSheetIds.has(sheetId)
   }

@@ -217,8 +217,9 @@ export class CrudOperations {
     this.clipboardOperations.abortCut()
     const originalName = this.sheetMapping.fetchDisplayName(sheetId)
     const oldSheetContent = this.operations.getSheetClipboardCells(sheetId)
+    const transitionEvaluation = this.sheetMapping.isTransitionEvaluationSheet(sheetId)
     const {version, scopedNamedExpressions} = this.operations.removeSheet(sheetId)
-    this.undoRedo.saveOperation(new RemoveSheetUndoEntry(originalName, sheetId, oldSheetContent, scopedNamedExpressions, version))
+    this.undoRedo.saveOperation(new RemoveSheetUndoEntry(originalName, sheetId, oldSheetContent, scopedNamedExpressions, version, transitionEvaluation))
   }
 
   public renameSheet(sheetId: number, newName: string): Maybe<string> {

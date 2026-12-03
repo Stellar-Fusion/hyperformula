@@ -4487,7 +4487,9 @@ export class HyperFormula implements TypedEmitter {
    * Rebuilds the engine with new configuration.
    */
   private rebuildWithConfig(newParams: Partial<ConfigParams>): void {
-    const newConfig = this._config.mergeConfig(newParams)
+    // A rebuild re-adds sheets by their current names, so carry the flag across renames unless the caller supplies a new list
+    const transitionEvaluationSheets = newParams.transitionEvaluationSheets ?? this._dependencyGraph.sheetMapping.transitionEvaluationSheetNames()
+    const newConfig = this._config.mergeConfig({...newParams, transitionEvaluationSheets})
     const configNewLanguage = this._config.mergeConfig({language: newParams.language})
     const serializedSheets = this._serialization.withNewConfig(configNewLanguage, this._namedExpressions).getAllSheetsSerialized()
     const serializedNamedExpressions = this._serialization.getAllNamedExpressionsSerialized()

@@ -245,6 +245,7 @@ export class RemoveSheetUndoEntry extends BaseUndoEntry {
     public readonly oldSheetContent: ClipboardCell[][],
     public readonly scopedNamedExpressions: [InternalNamedExpression, ClipboardCell][],
     public readonly version: number,
+    public readonly transitionEvaluation: boolean,
   ) {
     super()
   }
@@ -584,7 +585,7 @@ export class UndoRedo {
   public undoRemoveSheet(operation: RemoveSheetUndoEntry) {
     this.operations.forceApplyPostponedTransformations()
     const {oldSheetContent, sheetId} = operation
-    this.operations.addSheet(operation.sheetName)
+    this.operations.addSheet(operation.sheetName, operation.transitionEvaluation)
     for (let rowIndex = 0; rowIndex < oldSheetContent.length; rowIndex++) {
       const row = oldSheetContent[rowIndex]
       for (let col = 0; col < row.length; col++) {
