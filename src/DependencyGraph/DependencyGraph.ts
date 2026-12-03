@@ -73,7 +73,7 @@ export class DependencyGraph {
     return new DependencyGraph(
       new AddressMapping(config.chooseAddressMappingPolicy),
       new RangeMapping(),
-      new SheetMapping(config.translationPackage),
+      new SheetMapping(config.translationPackage, config.transitionEvaluationSheets),
       new ArrayMapping(),
       stats,
       lazilyTransformingAstService,

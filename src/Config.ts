@@ -45,6 +45,7 @@ export class Config implements ConfigParams, ParserConfig {
     functionPlugins: [],
     ignorePunctuation: false,
     initialComputedValues: {},
+    transitionEvaluationSheets: [],
     language: 'enGB',
     ignoreWhiteSpace: 'standard',
     licenseKey: '',
@@ -117,6 +118,8 @@ export class Config implements ConfigParams, ParserConfig {
   /** @inheritDoc */
   public initialComputedValues: InitialComputedValues
   /** @inheritDoc */
+  public readonly transitionEvaluationSheets: string[]
+  /** @inheritDoc */
   public readonly localeLang: string
   /** @inheritDoc */
   public readonly evaluateNullToZero: boolean
@@ -185,6 +188,7 @@ export class Config implements ConfigParams, ParserConfig {
       context,
       currencySymbol,
       dateFormats,
+      transitionEvaluationSheets,
       decimalSeparator,
       evaluateNullToZero,
       functionArgSeparator,
@@ -232,6 +236,7 @@ export class Config implements ConfigParams, ParserConfig {
     this.ignorePunctuation = configValueFromParam(ignorePunctuation, 'boolean', 'ignorePunctuation')
     this.chooseAddressMappingPolicy = chooseAddressMappingPolicy ?? Config.defaultConfig.chooseAddressMappingPolicy
     this.dateFormats = [...configValueFromParamCheck(dateFormats, Array.isArray, 'array', 'dateFormats')]
+    this.transitionEvaluationSheets = [...configValueFromParamCheck(transitionEvaluationSheets, Array.isArray, 'array', 'transitionEvaluationSheets')]
     this.timeFormats = [...configValueFromParamCheck(timeFormats, Array.isArray, 'array', 'timeFormats')]
     this.functionArgSeparator = configValueFromParam(functionArgSeparator, 'string', 'functionArgSeparator')
     this.decimalSeparator = configValueFromParam(decimalSeparator, ['.', ','], 'decimalSeparator')

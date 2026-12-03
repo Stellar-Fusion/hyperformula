@@ -27,10 +27,13 @@ export class SheetMapping {
   private readonly mappingFromCanonicalName: Map<string, Sheet> = new Map()
   private readonly mappingFromId: Map<number, Sheet> = new Map()
   private readonly sheetNamePrefix: string
+  private readonly transitionEvaluationCanonicalNames: Set<string>
+  private readonly transitionEvaluationSheetIds: Set<number> = new Set()
   private lastSheetId = -1
 
-  constructor(private languages: TranslationPackage) {
+  constructor(private languages: TranslationPackage, transitionEvaluationSheets: string[] = []) {
     this.sheetNamePrefix = languages.getUITranslation(UIElement.NEW_SHEET_PREFIX)
+    this.transitionEvaluationCanonicalNames = new Set(transitionEvaluationSheets.map(canonicalize))
   }
 
   public addSheet(newSheetDisplayName: string = `${this.sheetNamePrefix}${this.lastSheetId + 2}`): number {
@@ -42,6 +45,9 @@ export class SheetMapping {
     this.lastSheetId++
     const sheet = new Sheet(this.lastSheetId, newSheetDisplayName)
     this.store(sheet)
+    if (this.transitionEvaluationCanonicalNames.has(newSheetCanonicalName)) {
+      this.transitionEvaluationSheetIds.add(sheet.id)
+    }
     return sheet.id
   }
 
@@ -52,6 +58,15 @@ export class SheetMapping {
     }
     this.mappingFromCanonicalName.delete(sheet.canonicalName)
     this.mappingFromId.delete(sheet.id)
+    // ids are reused after the last sheet is removed, so a stale id would flag an unrelated new sheet
+    this.transitionEvaluationSheetIds.delete(sheet.id)
+  }
+
+  /**
+   * Membership is fixed when a sheet is added, so renaming a sheet never changes it.
+   */
+  public isTransitionEvaluationSheet(sheetId: number): boolean {
+    return this.transitionEvaluationSheetIds.has(sheetId)
   }
 
   public fetch = (sheetName: string): number => {
