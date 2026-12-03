@@ -135,27 +135,27 @@ export class Interpreter {
       case AstNodeType.PLUS_OP: {
         const leftResult = this.evaluateAst(ast.left, state)
         const rightResult = this.evaluateAst(ast.right, state)
-        return this.binaryRangeWrapper(this.plusOp, leftResult, rightResult, state)
+        return this.binaryRangeWrapper(this.transitionBinary(this.plusOp, state), leftResult, rightResult, state)
       }
       case AstNodeType.MINUS_OP: {
         const leftResult = this.evaluateAst(ast.left, state)
         const rightResult = this.evaluateAst(ast.right, state)
-        return this.binaryRangeWrapper(this.minusOp, leftResult, rightResult, state)
+        return this.binaryRangeWrapper(this.transitionBinary(this.minusOp, state), leftResult, rightResult, state)
       }
       case AstNodeType.TIMES_OP: {
         const leftResult = this.evaluateAst(ast.left, state)
         const rightResult = this.evaluateAst(ast.right, state)
-        return this.binaryRangeWrapper(this.timesOp, leftResult, rightResult, state)
+        return this.binaryRangeWrapper(this.transitionBinary(this.timesOp, state), leftResult, rightResult, state)
       }
       case AstNodeType.POWER_OP: {
         const leftResult = this.evaluateAst(ast.left, state)
         const rightResult = this.evaluateAst(ast.right, state)
-        return this.binaryRangeWrapper(this.powerOp, leftResult, rightResult, state)
+        return this.binaryRangeWrapper(this.transitionBinary(this.powerOp, state), leftResult, rightResult, state)
       }
       case AstNodeType.DIV_OP: {
         const leftResult = this.evaluateAst(ast.left, state)
         const rightResult = this.evaluateAst(ast.right, state)
-        return this.binaryRangeWrapper(this.divOp, leftResult, rightResult, state)
+        return this.binaryRangeWrapper(this.transitionBinary(this.divOp, state), leftResult, rightResult, state)
       }
       case AstNodeType.PLUS_UNARY_OP: {
         const result = this.evaluateAst(ast.value, state)
@@ -163,11 +163,11 @@ export class Interpreter {
       }
       case AstNodeType.MINUS_UNARY_OP: {
         const result = this.evaluateAst(ast.value, state)
-        return this.unaryRangeWrapper(this.unaryMinusOp, result, state)
+        return this.unaryRangeWrapper(this.transitionUnary(this.unaryMinusOp, state), result, state)
       }
       case AstNodeType.PERCENT_OP: {
         const result = this.evaluateAst(ast.value, state)
-        return this.unaryRangeWrapper(this.percentOp, result, state)
+        return this.unaryRangeWrapper(this.transitionUnary(this.percentOp, state), result, state)
       }
       case AstNodeType.FUNCTION_CALL: {
         if (this.config.licenseKeyValidityState !== LicenseKeyValidityState.VALID && !FunctionRegistry.functionIsProtected(ast.procedureName)) {
@@ -336,6 +336,24 @@ export class Interpreter {
 
   private unaryPlusOp = (arg: InternalScalarValue): InternalScalarValue => this.arithmeticHelper.unaryPlus(arg)
 
+  /**
+   * Applied to scalars after range handling, so every element of an array operand is covered.
+   * The formula's own sheet decides, never the operand's.
+   */
+  private transitionBinary(op: (arg1: InternalScalarValue, arg2: InternalScalarValue) => InternalScalarValue, state: InterpreterState): (arg1: InternalScalarValue, arg2: InternalScalarValue) => InternalScalarValue {
+    if (!this.dependencyGraph.sheetMapping.isTransitionEvaluationSheet(state.formulaAddress.sheet)) {
+      return op
+    }
+    return (arg1, arg2) => op(textToZero(arg1), textToZero(arg2))
+  }
+
+  private transitionUnary(op: (arg: InternalScalarValue) => InternalScalarValue, state: InterpreterState): (arg: InternalScalarValue) => InternalScalarValue {
+    if (!this.dependencyGraph.sheetMapping.isTransitionEvaluationSheet(state.formulaAddress.sheet)) {
+      return op
+    }
+    return (arg) => op(textToZero(arg))
+  }
+
   private unaryRangeWrapper(op: (arg: InternalScalarValue) => InternalScalarValue, arg: InterpreterValue, state: InterpreterState): InterpreterValue {
     if (arg instanceof SimpleRangeValue && !state.arraysFlag) {
       arg = coerceRangeToScalar(arg, state) ?? new CellError(ErrorType.VALUE, ErrorMessage.ScalarExpected)
@@ -466,3 +484,7 @@ function wrapperForRootVertex(val: InterpreterValue, vertex?: FormulaVertex): In
   return val
 }
 
+
+function textToZero(arg: InternalScalarValue): InternalScalarValue {
+  return typeof arg === 'string' ? 0 : arg
+}

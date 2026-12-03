@@ -404,6 +404,17 @@ export interface ConfigParams {
    */
   initialComputedValues: InitialComputedValues,
   /**
+   * Names of sheets on which Excel's "Transition formula evaluation" option is emulated.
+   *
+   * In formulas located on a listed sheet, the operators `+`, `-`, `*`, `/`, `^`, unary `-` and `%` treat every
+   * text operand as `0`, including numeric-looking text such as `"5"`. Errors still propagate.
+   * Names are matched case-insensitively, and a sheet keeps the flag when it is renamed.
+   * Comparisons, `&`, unary `+` and functions are not affected.
+   * @default []
+   * @category Engine
+   */
+  transitionEvaluationSheets: string[],
+  /**
    * Sets the maximum number of iterations for circular dependency resolution.
    *
    * Only used when [[allowCircularReferences]] is set to `true`.
