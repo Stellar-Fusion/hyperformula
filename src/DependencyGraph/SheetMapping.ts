@@ -66,12 +66,18 @@ export class SheetMapping {
   }
 
   /**
-   * Membership is fixed when a sheet is added, so renaming a sheet never changes it.
+   * Current names of flagged sheets, plus listed names that match no sheet yet, so a rebuild keeps flagging them once added.
+   * A listed name whose sheet exists but is unflagged (because of a rename) is deliberately left out.
    */
   public transitionEvaluationSheetNames(): string[] {
-    return Array.from(this.transitionEvaluationSheetIds, (id) => this.fetchDisplayName(id))
+    const flaggedNames = Array.from(this.transitionEvaluationSheetIds, (id) => this.fetchDisplayName(id))
+    const pendingNames = Array.from(this.transitionEvaluationCanonicalNames).filter((name) => !this.mappingFromCanonicalName.has(name))
+    return [...flaggedNames, ...pendingNames]
   }
 
+  /**
+   * Membership is fixed when a sheet is added, so renaming a sheet never changes it.
+   */
   public isTransitionEvaluationSheet(sheetId: number): boolean {
     return this.transitionEvaluationSheetIds.has(sheetId)
   }
