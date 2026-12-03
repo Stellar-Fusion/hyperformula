@@ -168,13 +168,64 @@ describe('transitionEvaluationSheets', () => {
     })
   })
 
+  describe('membership across engine rebuilds and undo', () => {
+    const build = () => HyperFormula.buildFromSheets(
+      {Flagged: [['="--"*5']], Plain: [['="--"*5']]},
+      {licenseKey: 'gpl-v3', transitionEvaluationSheets: ['Flagged']}
+    )
+
+    it('a renamed flagged sheet stays flagged after rebuildAndRecalculate', () => {
+      const engine = build()
+      engine.renameSheet(engine.getSheetId('Flagged')!, 'Renamed')
+
+      engine.rebuildAndRecalculate()
+
+      expect(engine.getCellValue(adr('A1', engine.getSheetId('Renamed')))).toBe(0)
+    })
+
+    it('an unflagged sheet renamed to a listed name stays unflagged after a rebuild', () => {
+      const engine = build()
+      engine.renameSheet(engine.getSheetId('Flagged')!, 'Renamed')
+      engine.renameSheet(engine.getSheetId('Plain')!, 'Flagged')
+
+      engine.rebuildAndRecalculate()
+
+      expect(engine.getCellValue(adr('A1', engine.getSheetId('Flagged')))).toEqualError(detailedError(ErrorType.VALUE, ErrorMessage.NumberCoercion))
+      expect(engine.getCellValue(adr('A1', engine.getSheetId('Renamed')))).toBe(0)
+    })
+
+    it('updateConfig with an explicit list moves the flag', () => {
+      const engine = build()
+
+      engine.updateConfig({transitionEvaluationSheets: ['Plain']})
+
+      expect(engine.getCellValue(adr('A1', engine.getSheetId('Plain')))).toBe(0)
+      expect(engine.getCellValue(adr('A1', engine.getSheetId('Flagged')))).toEqualError(detailedError(ErrorType.VALUE, ErrorMessage.NumberCoercion))
+    })
+
+    it('undoing the removal of a renamed flagged sheet restores the flag', () => {
+      // the flagged sheet is last, because undoing the removal of a non-last sheet restores it under a new id
+      const engine = HyperFormula.buildFromSheets(
+        {Plain: [['x']], Flagged: [['="--"*5']]},
+        {licenseKey: 'gpl-v3', transitionEvaluationSheets: ['Flagged']}
+      )
+      const id = engine.getSheetId('Flagged')!
+      engine.renameSheet(id, 'Renamed')
+      engine.removeSheet(id)
+
+      engine.undo()
+
+      expect(engine.getCellValue(adr('A1', engine.getSheetId('Renamed')))).toBe(0)
+    })
+  })
+
   describe('config', () => {
     it('defaults to an empty list', () => {
       expect(new Config().transitionEvaluationSheets).toEqual([])
     })
 
     it('rejects a non-array value', () => {
-      expect(() => new Config({transitionEvaluationSheets: 'Flagged' as any})).toThrow(new ExpectedValueOfTypeError('array', 'transitionEvaluationSheets'))
+      expect(() => new Config({transitionEvaluationSheets: 'Flagged' as unknown as string[]})).toThrow(new ExpectedValueOfTypeError('array', 'transitionEvaluationSheets'))
     })
   })
 })

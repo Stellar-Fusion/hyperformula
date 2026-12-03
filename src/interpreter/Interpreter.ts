@@ -484,7 +484,6 @@ function wrapperForRootVertex(val: InterpreterValue, vertex?: FormulaVertex): In
   return val
 }
 
-
 function textToZero(arg: InternalScalarValue): InternalScalarValue {
   return typeof arg === 'string' ? 0 : arg
 }

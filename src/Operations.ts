@@ -245,8 +245,8 @@ export class Operations {
     this.columnSearch.removeSheet(sheetId)
   }
 
-  public addSheet(name?: string) {
-    const sheetId = this.sheetMapping.addSheet(name)
+  public addSheet(name?: string, transitionEvaluation?: boolean) {
+    const sheetId = this.sheetMapping.addSheet(name, transitionEvaluation)
     const sheet: Sheet = []
     this.dependencyGraph.addressMapping.autoAddSheet(sheetId, findBoundaries(sheet))
     return this.sheetMapping.fetchDisplayName(sheetId)
