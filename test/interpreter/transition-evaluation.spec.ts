@@ -194,6 +194,17 @@ describe('transitionEvaluationSheets', () => {
       expect(engine.getCellValue(adr('A1', engine.getSheetId('Renamed')))).toBe(0)
     })
 
+    it('a listed name with no sheet yet survives a rebuild', () => {
+      const engine = HyperFormula.buildFromSheets({Plain: [['x']]}, {licenseKey: 'gpl-v3', transitionEvaluationSheets: ['Later']})
+
+      engine.rebuildAndRecalculate()
+      engine.addSheet('Later')
+      const id = engine.getSheetId('Later')!
+      engine.setCellContents(adr('A1', id), '="--"*5')
+
+      expect(engine.getCellValue(adr('A1', id))).toBe(0)
+    })
+
     it('updateConfig with an explicit list moves the flag', () => {
       const engine = build()
 
