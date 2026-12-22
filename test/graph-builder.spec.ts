@@ -142,6 +142,65 @@ describe('GraphBuilder', () => {
       2, // from range vertexes to formulas
     )
   })
+
+  it('rewires a brute-force range when a smaller range appears before its next reference', () => {
+    const engine = HyperFormula.buildFromArray([
+      ['1', '=SUM(A1:A3)'],
+      ['2', '=SUM(A1:A2)'],
+      ['3', '=SUM(A1:A3)'],
+    ])
+
+    const a1 = engine.addressMapping.fetchCell(adr('A1'))
+    const a3 = engine.addressMapping.fetchCell(adr('A3'))
+    const a1a2 = engine.rangeMapping.fetchRange(adr('A1'), adr('A2'))
+    const a1a3 = engine.rangeMapping.fetchRange(adr('A1'), adr('A3'))
+    expect(engine.graph.existsEdge(a1a2, a1a3)).toBe(true)
+    expect(engine.graph.existsEdge(a3, a1a3)).toBe(true)
+    expect(engine.graph.existsEdge(a1, a1a3)).toBe(false)
+
+    engine.setCellContents(adr('A3'), [['10']])
+    expect(engine.getCellValue(adr('B1'))).toBe(13)
+    expect(engine.getCellValue(adr('B3'))).toBe(13)
+  })
+
+  it('keeps every edge of a reused range built from a smaller range', () => {
+    const engine = HyperFormula.buildFromArray([
+      ['1', '=SUM(A1:A2)'],
+      ['2', '=SUM(A1:A3)'],
+      ['3', '=SUM(A1:A3)'],
+    ])
+
+    const a3 = engine.addressMapping.fetchCell(adr('A3'))
+    const a1a2 = engine.rangeMapping.fetchRange(adr('A1'), adr('A2'))
+    const a1a3 = engine.rangeMapping.fetchRange(adr('A1'), adr('A3'))
+    expect(engine.graph.existsEdge(a1a2, a1a3)).toBe(true)
+    expect(engine.graph.existsEdge(a3, a1a3)).toBe(true)
+    expect(graphEdgesCount(engine.graph)).toBe(
+      2 + // from A1 and A2 to range(A1:A2)
+      2 + // from A3 and range(A1:A2) to range(A1:A3)
+      3, // from range vertexes to formulas
+    )
+
+    engine.setCellContents(adr('A3'), [['10']])
+    expect(engine.getCellValue(adr('B2'))).toBe(13)
+    expect(engine.getCellValue(adr('B3'))).toBe(13)
+  })
+
+  it('re-adds edges of a range left half-rewired by a failed edit after the build', () => {
+    const engine = HyperFormula.buildFromArray([
+      ['1', '1', '=SUM(A1:B3)'],
+      ['1', '1', '=SUM(A1:B2)'],
+      ['={5,6,7}'],
+    ])
+
+    // Rewiring A1:B3 onto A1:B2 throws inside setCellContent on the array cells and the error is swallowed
+    engine.setCellContents(adr('D1'), [['=SUM(A1:B3)']])
+    engine.setCellContents(adr('D2'), [['=SUM(A1:B3)']])
+    engine.setCellContents(adr('A3'), [['={50,60,70}']])
+
+    expect(engine.getCellValue(adr('C1'))).toBe(114)
+    expect(engine.getCellValue(adr('D2'))).toBe(114)
+  })
 })
 
 describe('Sheet size limits', () => {
