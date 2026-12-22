@@ -162,7 +162,7 @@ export class DependencyGraph {
     return this.graph.getDirtyAndVolatileNodes()
   }
 
-  public processCellDependencies(cellDependencies: CellDependency[], endVertex: Vertex) {
+  public processCellDependencies(cellDependencies: CellDependency[], endVertex: Vertex, isInitialBuild: boolean = false) {
     const endVertexId = this.graph.getNodeId(endVertex)!
 
     cellDependencies.forEach((dep: CellDependency) => {
@@ -170,6 +170,8 @@ export class DependencyGraph {
         const range = dep
 
         let rangeVertex = this.getRange(range.start, range.end)
+        const rangeVertexExisted = rangeVertex !== undefined
+        const wasBruteForce = rangeVertex?.bruteForce === true
         if (rangeVertex === undefined) {
           rangeVertex = new RangeVertex(range)
           this.rangeMapping.setRange(rangeVertex)
@@ -195,10 +197,17 @@ export class DependencyGraph {
           rangeVertex.bruteForce = true
         }
 
+        // During the initial build a reused finite range vertex already has an edge from every cell of
+        // restRange, unless it is switching between brute-force and smaller-range wiring. Re-walking is
+        // idempotent but costs O(range size) per referencing formula, which dominated builds with many
+        // INDEX/MATCH over one block. After the build, Operations.setCellContent swallows errors that can
+        // leave a range vertex half-rewired, and this re-walk is what restores its missing edges.
+        const cellEdgesAlreadyBuilt = isInitialBuild && rangeVertexExisted && range.isFinite()
+          && (smallerRangeVertex === undefined ? wasBruteForce : !wasBruteForce)
         const array = this.arrayMapping.getArray(restRange)
         if (array !== undefined) {
           this.graph.addEdge(array, rangeVertexId)
-        } else {
+        } else if (!cellEdgesAlreadyBuilt) {
           for (const cellFromRange of restRange.addresses(this)) {
             const { vertex, id } = this.fetchCellOrCreateEmpty(cellFromRange)
             this.graph.addEdge(id ?? vertex, rangeVertexId)

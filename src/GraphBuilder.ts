@@ -55,7 +55,7 @@ export class GraphBuilder {
 
   private processDependencies(dependencies: Dependencies) {
     dependencies.forEach((cellDependencies: CellDependency[], endVertex: Vertex) => {
-      this.dependencyGraph.processCellDependencies(cellDependencies, endVertex)
+      this.dependencyGraph.processCellDependencies(cellDependencies, endVertex, true)
     })
   }
 }
