@@ -1,4 +1,5 @@
 import moment from 'moment'
+import {HyperFormula} from '../src'
 import {Config} from '../src/Config'
 import {DateTimeHelper, SimpleDate} from '../src/DateTimeHelper'
 import {DateNumber, DateTimeNumber, getRawValue, TimeNumber} from '../src/interpreter/InterpreterValue'
@@ -345,5 +346,67 @@ describe('Custom date parsing', () => {
     const dateHelper = new DateTimeHelper(config)
     expect(dateHelper.dateStringToDateNumber('31st Jan 00')).toEqual(new DateNumber(36556, 'Do MMM YY'))
     expect(dateHelper.dateStringToDateNumber('365 1900')).toEqual(new DateNumber(366, 'DDD YYYY'))
+  })
+})
+
+describe('Date string parsing cache', () => {
+  it('parses a repeated string once with the default parser', () => {
+    const dateHelper = new DateTimeHelper(new Config())
+    const parse = jest.spyOn(dateHelper, 'parseDateTimeFromConfigFormats')
+
+    const results = [1, 2, 3].map(() => dateHelper.dateStringToDateNumber('01/02/2026'))
+    expect(dateHelper.dateStringToDateNumber('Total revenue')).toBeUndefined()
+    expect(dateHelper.dateStringToDateNumber('Total revenue')).toBeUndefined()
+
+    expect(results).toEqual([new DateNumber(46054, 'DD/MM/YYYY'), new DateNumber(46054, 'DD/MM/YYYY'), new DateNumber(46054, 'DD/MM/YYYY')])
+    expect(parse).toHaveBeenCalledTimes(2)
+  })
+
+  it('starts over once it holds 10,000 strings, so an engine fed unbounded text keeps bounded memory', () => {
+    const dateHelper = new DateTimeHelper(new Config())
+    const parse = jest.spyOn(dateHelper, 'parseDateTimeFromConfigFormats')
+    for (let i = 0; i <= 10_000; i++) {
+      dateHelper.dateStringToDateNumber(`label ${i}`)
+    }
+    parse.mockClear()
+
+    expect(dateHelper.dateStringToDateNumber('label 0')).toBeUndefined()
+    expect(dateHelper.dateStringToDateNumber('01/02/2026')).toEqual(new DateNumber(46054, 'DD/MM/YYYY'))
+    expect(parse).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not keep text longer than 256 characters, so formula-built strings cannot pin memory', () => {
+    const dateHelper = new DateTimeHelper(new Config())
+    const parse = jest.spyOn(dateHelper, 'parseDateTimeFromConfigFormats')
+    const longText = 'x'.repeat(257)
+
+    dateHelper.dateStringToDateNumber(longText)
+    dateHelper.dateStringToDateNumber(longText)
+
+    expect(parse).toHaveBeenCalledTimes(2)
+  })
+
+  it('calls a custom parser every time, because it may not return the same answer twice', () => {
+    let calls = 0
+    const countingParser = (): Maybe<SimpleDate> => ({year: 2026, month: 1, day: ++calls})
+    const dateHelper = new DateTimeHelper(new Config({parseDateTime: countingParser, dateFormats: ['X']}))
+
+    const first = dateHelper.dateStringToDateNumber('anything')
+    const second = dateHelper.dateStringToDateNumber('anything')
+
+    expect(getRawValue(second)).toBe(getRawValue(first) as number + 1)
+  })
+
+  it('compares date-looking text as dates on every evaluation, including recalculation', () => {
+    // As text "01/02/2026" < "01/10/2025"; as DD/MM/YYYY dates 1 Feb 2026 > 1 Oct 2025.
+    const compare = '="01/02/2026">"01/10/2025"'
+    const engine = HyperFormula.buildFromArray([[compare, compare, compare, '=A1'], [1]])
+
+    expect(engine.getSheetValues(0)[0]).toEqual([true, true, true, true])
+
+    engine.setCellContents({sheet: 0, col: 0, row: 1}, [[2]])
+    engine.setCellContents({sheet: 0, col: 0, row: 0}, [[compare]])
+
+    expect(engine.getSheetValues(0)[0]).toEqual([true, true, true, true])
   })
 })
