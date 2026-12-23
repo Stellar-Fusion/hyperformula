@@ -4,8 +4,13 @@
  */
 
 import {Config} from './Config'
+import {defaultParseToDateTime} from './DateTimeDefault'
 import {DateNumber, DateTimeNumber, ExtendedNumber, TimeNumber} from './interpreter/InterpreterValue'
 import {Maybe} from './Maybe'
+
+const MAX_PARSED_DATE_STRINGS = 10_000
+// Labels compared in real Models are almost all under 64 characters; longer text is parsed, not kept.
+const MAX_CACHED_DATE_STRING_LENGTH = 256
 
 const numDays: number[] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 const prefSumDays: number[] = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334]
@@ -56,6 +61,12 @@ export class DateTimeHelper {
   private readonly epochYearZero: number
   private readonly parseDateTime: (dateTimeString: string, dateFormat?: string, timeFormat?: string) => Maybe<DateTime>
   private readonly leapYear1900: boolean
+  /*
+   * Comparisons and coercions ask whether the same text is a date many times per evaluation. The
+   * default parser's answer depends only on the text and this config, so it is safe to remember; a
+   * custom parseDateTime may not be pure, so it is called every time.
+   */
+  private readonly parsedDateStrings?: Map<string, Maybe<ExtendedNumber>>
 
   constructor(private readonly config: Config) {
     this.minDateAbsoluteValue = this.dateToNumberFromZero(config.nullDate)
@@ -72,6 +83,9 @@ export class DateTimeHelper {
       this.epochYearZero = this.numberToSimpleDate(1).year
     }
     this.parseDateTime = config.parseDateTime
+    if (config.parseDateTime === defaultParseToDateTime) {
+      this.parsedDateStrings = new Map()
+    }
   }
 
   public getWithinBounds(dayNumber: number): Maybe<number> {
@@ -79,6 +93,25 @@ export class DateTimeHelper {
   }
 
   public dateStringToDateNumber(dateTimeString: string): Maybe<ExtendedNumber> {
+    if (this.parsedDateStrings === undefined || dateTimeString.length > MAX_CACHED_DATE_STRING_LENGTH) {
+      return this.parseDateStringToDateNumber(dateTimeString)
+    }
+    if (this.parsedDateStrings.has(dateTimeString)) {
+      return this.parsedDateStrings.get(dateTimeString)
+    }
+    const parsed = this.parseDateStringToDateNumber(dateTimeString)
+    // Starting over only costs re-parsing, and caps memory for an engine that sees unbounded distinct text.
+    if (this.parsedDateStrings.size >= MAX_PARSED_DATE_STRINGS) {
+      this.parsedDateStrings.clear()
+    }
+    this.parsedDateStrings.set(dateTimeString, parsed)
+    return parsed
+  }
+
+  /**
+   * Parses a date/time string with the configured formats, without consulting the cache.
+   */
+  private parseDateStringToDateNumber(dateTimeString: string): Maybe<ExtendedNumber> {
     const {dateTime, dateFormat = '', timeFormat = ''} = this.parseDateTimeFromConfigFormats(dateTimeString)
     if (dateTime === undefined) {
       return undefined
